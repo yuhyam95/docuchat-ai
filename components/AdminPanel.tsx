@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { UploadedFile } from '../types';
-import { UploadIcon, FileTextIcon, TrashIcon, BotIcon } from './Icons';
+import { UploadIcon, FileTextIcon, TrashIcon, BotIcon, UsersIcon } from './Icons';
 import { MAX_FILE_SIZE } from '../constants';
 import { logoutAdmin } from '../services/authService';
 import { saveFilesToStorage } from '../services/storageService';
+import UserManagement from './UserManagement';
 
 interface AdminPanelProps {
   files: UploadedFile[];
@@ -17,7 +18,10 @@ interface PendingFile {
   id: string;
 }
 
+type AdminView = 'upload' | 'users';
+
 const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout }) => {
+  const [activeView, setActiveView] = useState<AdminView>('upload');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -247,110 +251,165 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
         </div>
       )}
 
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
+      <div className="flex h-screen bg-gray-50">
+        {/* Sidebar */}
+        <aside className="w-64 bg-white border-r border-gray-200 flex flex-col">
+          {/* Sidebar Header */}
+          <div className="p-6 border-b border-gray-200">
             <div className="flex items-center gap-3">
               <BotIcon className="w-8 h-8 text-emerald-600" />
               <div>
-                <h1 className="text-xl font-bold text-gray-800">SCP ChatBot - Admin Panel</h1>
-                <p className="text-sm text-gray-500">Document Management</p>
+                <h1 className="text-lg font-bold text-gray-800">Admin Panel</h1>
+                <p className="text-xs text-gray-500">SCP ChatBot</p>
               </div>
             </div>
+          </div>
+
+          {/* Navigation Menu */}
+          <nav className="flex-1 p-4">
+            <ul className="space-y-2">
+              <li>
+                <button
+                  onClick={() => setActiveView('upload')}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                    activeView === 'upload'
+                      ? 'bg-indigo-50 text-indigo-700 font-medium'
+                      : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <UploadIcon className="w-5 h-5" />
+                  <span>Upload Documents</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  onClick={() => setActiveView('users')}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                    activeView === 'users'
+                      ? 'bg-indigo-50 text-indigo-700 font-medium'
+                      : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <UsersIcon className="w-5 h-5" />
+                  <span>User Management</span>
+                </button>
+              </li>
+            </ul>
+          </nav>
+
+          {/* Sidebar Footer */}
+          <div className="p-4 border-t border-gray-200">
             <button
               onClick={handleLogout}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              className="w-full px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
             >
               Logout
             </button>
           </div>
-        </div>
-      </header>
+        </aside>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Upload Area */}
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-800 mb-4">Upload Documents</h2>
-              
-              {error && (
-                <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
-                  {error}
-                </div>
-              )}
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Top Header */}
+          <header className="bg-white border-b border-gray-200 shadow-sm px-6 py-4">
+            <h2 className="text-xl font-semibold text-gray-800">
+              {activeView === 'upload' ? 'Document Upload' : 'User Management'}
+            </h2>
+          </header>
 
-              <div 
-                className={`relative flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-xl transition-all ${
-                  dragActive 
-                    ? 'border-indigo-500 bg-indigo-50' 
-                    : 'border-gray-300 hover:border-indigo-400 hover:bg-gray-50'
-                } ${isUploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                onDragEnter={handleDrag}
-                onDragLeave={handleDrag}
-                onDragOver={handleDrag}
-                onDrop={handleDrop}
-                onClick={onButtonClick}
-              >
-                <input 
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={handleChange}
-                  accept=".txt,.md,.json,.js,.ts,.tsx,.csv,.py,.pdf"
-                  disabled={isUploading}
-                />
-                <UploadIcon className={`w-12 h-12 mb-4 ${dragActive ? 'text-indigo-600' : 'text-gray-400'}`} />
-                <p className="text-base font-medium text-gray-700 mb-2">
-                  {isUploading ? 'Uploading...' : 'Click or Drag files here'}
-                </p>
-                <p className="text-sm text-gray-400">PDF, Text, Markdown, Code files supported</p>
-                <p className="text-xs text-gray-400 mt-2">Max file size: 50MB</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Files List */}
-          <div className="lg:col-span-1">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-800 mb-4">
-                Documents ({files.length})
-              </h2>
-              
-              {files.length === 0 ? (
-                <div className="text-center py-8 text-gray-400">
-                  <FileTextIcon className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p className="text-sm">No documents uploaded yet</p>
-                </div>
-              ) : (
-                <div className="space-y-3 max-h-[600px] overflow-y-auto">
-                  {files.map(file => (
-                    <div key={file.id} className="group flex items-center justify-between p-3 bg-gray-50 border border-gray-100 rounded-lg hover:bg-gray-100 transition-all">
-                      <div className="flex items-center overflow-hidden flex-1 min-w-0">
-                        <div className="bg-indigo-50 p-2 rounded-md mr-3 text-indigo-600 flex-shrink-0">
-                          <FileTextIcon className="w-4 h-4" />
+          {/* Content */}
+          <main className="flex-1 overflow-y-auto p-6">
+            {activeView === 'upload' ? (
+              <div className="max-w-7xl mx-auto">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Upload Area */}
+                  <div className="lg:col-span-2">
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                      <h3 className="text-lg font-semibold text-gray-800 mb-4">Upload Documents</h3>
+                      
+                      {error && (
+                        <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
+                          {error}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-gray-700 truncate">{file.name}</p>
-                          <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
-                        </div>
-                      </div>
-                      <button 
-                        onClick={() => handleRemoveFile(file.id)}
-                        className="text-gray-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors flex-shrink-0 ml-2"
-                        title="Remove file"
+                      )}
+
+                      <div 
+                        className={`relative flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-xl transition-all ${
+                          dragActive 
+                            ? 'border-indigo-500 bg-indigo-50' 
+                            : 'border-gray-300 hover:border-indigo-400 hover:bg-gray-50'
+                        } ${isUploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                        onDragEnter={handleDrag}
+                        onDragLeave={handleDrag}
+                        onDragOver={handleDrag}
+                        onDrop={handleDrop}
+                        onClick={onButtonClick}
                       >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
+                        <input 
+                          ref={fileInputRef}
+                          type="file"
+                          multiple
+                          className="hidden"
+                          onChange={handleChange}
+                          accept=".txt,.md,.json,.js,.ts,.tsx,.csv,.py,.pdf"
+                          disabled={isUploading}
+                        />
+                        <UploadIcon className={`w-12 h-12 mb-4 ${dragActive ? 'text-indigo-600' : 'text-gray-400'}`} />
+                        <p className="text-base font-medium text-gray-700 mb-2">
+                          {isUploading ? 'Uploading...' : 'Click or Drag files here'}
+                        </p>
+                        <p className="text-sm text-gray-400">PDF, Text, Markdown, Code files supported</p>
+                        <p className="text-xs text-gray-400 mt-2">Max file size: 50MB</p>
+                      </div>
                     </div>
-                  ))}
+                  </div>
+
+                  {/* Files List */}
+                  <div className="lg:col-span-1">
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                      <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                        Documents ({files.length})
+                      </h3>
+                      
+                      {files.length === 0 ? (
+                        <div className="text-center py-8 text-gray-400">
+                          <FileTextIcon className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                          <p className="text-sm">No documents uploaded yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3 max-h-[600px] overflow-y-auto">
+                          {files.map(file => (
+                            <div key={file.id} className="group flex items-center justify-between p-3 bg-gray-50 border border-gray-100 rounded-lg hover:bg-gray-100 transition-all">
+                              <div className="flex items-center overflow-hidden flex-1 min-w-0">
+                                <div className="bg-indigo-50 p-2 rounded-md mr-3 text-indigo-600 flex-shrink-0">
+                                  <FileTextIcon className="w-4 h-4" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-medium text-gray-700 truncate">{file.name}</p>
+                                  <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
+                                </div>
+                              </div>
+                              <button 
+                                onClick={() => handleRemoveFile(file.id)}
+                                className="text-gray-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors flex-shrink-0 ml-2"
+                                title="Remove file"
+                              >
+                                <TrashIcon className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
+            ) : (
+              <div className="max-w-7xl mx-auto">
+                <UserManagement />
+              </div>
+            )}
+          </main>
         </div>
       </div>
     </div>

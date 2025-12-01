@@ -132,7 +132,7 @@ const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFil
           </div>
         )}
       </div>
-
+{/* 
       {allowUpload && (
         <div className="p-4 bg-gray-50 border-t border-gray-200">
           {error && (
@@ -168,7 +168,7 @@ const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFil
             Only administrators can upload documents. <a href="#admin" className="text-indigo-600 hover:underline">Admin login</a>
           </p>
         </div>
-      )}
+      )} */}
     </div>
   );
 };
