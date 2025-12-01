@@ -1,0 +1,5 @@
+{
+  "name": "DocuChat AI",
+  "description": "Upload text-based documents and chat with them using Gemini's long-context capabilities.",
+  "requestFramePermissions": []
+}
