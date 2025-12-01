@@ -1,12 +1,27 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import FileSidebar from './components/FileSidebar';
 import MessageBubble from './components/MessageBubble';
+import AdminLogin from './components/AdminLogin';
+import AdminPanel from './components/AdminPanel';
 import { SendIcon, RefreshIcon, BotIcon } from './components/Icons';
 import { UploadedFile, Message } from './types';
 import { initializeChat, sendMessageStream } from './services/geminiService';
 import { loadFilesFromStorage, saveFilesToStorage } from './services/storageService';
+import { isAdminAuthenticated } from './services/authService';
+
+type ViewMode = 'chat' | 'admin-login' | 'admin-panel';
 
 const App: React.FC = () => {
+  // View routing
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    // Check if admin is already authenticated
+    if (isAdminAuthenticated()) {
+      // Check URL hash for admin panel
+      return window.location.hash === '#admin' ? 'admin-panel' : 'chat';
+    }
+    return window.location.hash === '#admin' ? 'admin-login' : 'chat';
+  });
+
   // Load files from server on initial mount
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [isLoadingFiles, setIsLoadingFiles] = useState(true);
@@ -45,7 +60,7 @@ const App: React.FC = () => {
             role: 'model',
             text: files.length > 0 
               ? `Hello! I'm ready to help. I have access to ${files.length} document${files.length > 1 ? 's' : ''}. Ask me questions about them!`
-              : "Hello! I'm ready to help. Upload some documents to the sidebar, and I'll answer questions based on their content.",
+              : "Hello! I'm ready to help. Ask me questions about the documents available.",
             timestamp: Date.now()
           }
         ]);
@@ -125,6 +140,53 @@ const App: React.FC = () => {
     setMessages([]);
     initChatSession();
   };
+
+  const handleAdminLoginSuccess = () => {
+    setViewMode('admin-panel');
+    window.location.hash = '#admin';
+  };
+
+  const handleAdminLogout = () => {
+    setViewMode('chat');
+    window.location.hash = '';
+  };
+
+  const handleFilesChange = (newFiles: UploadedFile[]) => {
+    setFiles(newFiles);
+  };
+
+  // Handle hash changes for routing
+  useEffect(() => {
+    const handleHashChange = () => {
+      if (window.location.hash === '#admin') {
+        if (isAdminAuthenticated()) {
+          setViewMode('admin-panel');
+        } else {
+          setViewMode('admin-login');
+        }
+      } else {
+        setViewMode('chat');
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  // Render admin views
+  if (viewMode === 'admin-login') {
+    return <AdminLogin onLoginSuccess={handleAdminLoginSuccess} />;
+  }
+
+  if (viewMode === 'admin-panel') {
+    return (
+      <AdminPanel
+        files={files}
+        onFilesChange={handleFilesChange}
+        onLogout={handleAdminLogout}
+      />
+    );
+  }
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -229,6 +291,7 @@ const App: React.FC = () => {
           onAddFile={handleAddFile} 
           onRemoveFile={handleRemoveFile}
           className="w-full h-full shadow-xl md:shadow-none"
+          allowUpload={false}
         />
       </div>
 
@@ -245,16 +308,27 @@ const App: React.FC = () => {
              </button>
              <div className="flex items-center gap-2">
                 <BotIcon className="w-6 h-6 text-emerald-600" />
-                <h1 className="font-semibold text-gray-800">DocuChat AI</h1>
+                <h1 className="font-semibold text-gray-800">SCP ChatBot</h1>
              </div>
           </div>
-          <button 
-            onClick={handleResetChat}
-            className="text-gray-500 hover:text-indigo-600 p-2 rounded-full hover:bg-indigo-50 transition-colors"
-            title="Clear Chat"
-          >
-            <RefreshIcon className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {isAdminAuthenticated() && (
+              <a
+                href="#admin"
+                className="text-xs text-gray-500 hover:text-indigo-600 px-3 py-1 rounded-md hover:bg-indigo-50 transition-colors"
+                title="Admin Panel"
+              >
+                Admin
+              </a>
+            )}
+            <button 
+              onClick={handleResetChat}
+              className="text-gray-500 hover:text-indigo-600 p-2 rounded-full hover:bg-indigo-50 transition-colors"
+              title="Clear Chat"
+            >
+              <RefreshIcon className="w-5 h-5" />
+            </button>
+          </div>
         </header>
 
         {/* Messages List */}
@@ -281,7 +355,7 @@ const App: React.FC = () => {
                   type="text"
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
-                  placeholder={files.length > 0 ? "Ask a question about your documents..." : "Upload a document to start chatting..."}
+                  placeholder={files.length > 0 ? "Ask a question about your documents..." : "Ask a question..."}
                   className="w-full bg-gray-100 text-gray-900 placeholder-gray-500 border-0 rounded-xl py-3 pl-4 pr-12 focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all shadow-inner"
                   disabled={isLoading}
                 />

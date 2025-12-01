@@ -5,12 +5,13 @@ import { MAX_FILE_SIZE } from '../constants';
 
 interface FileSidebarProps {
   files: UploadedFile[];
-  onAddFile: (file: UploadedFile) => void;
-  onRemoveFile: (id: string) => void;
+  onAddFile?: (file: UploadedFile) => void;
+  onRemoveFile?: (id: string) => void;
   className?: string;
+  allowUpload?: boolean;
 }
 
-const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFile, className }) => {
+const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFile, className, allowUpload = false }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,7 @@ const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFil
         type: file.type,
         size: file.size
       };
-      onAddFile(newFile);
+      onAddFile?.(newFile);
     };
     reader.onerror = () => setError("Failed to read file.");
 
@@ -93,9 +94,8 @@ const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFil
       <div className="p-6 border-b border-gray-100">
         <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
           <FileTextIcon className="text-indigo-600" />
-          DocuChat
+          SCP ChatBot
         </h2>
-        <p className="text-xs text-gray-500 mt-1">Upload docs to add context</p>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -118,46 +118,57 @@ const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFil
                      <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
                    </div>
                  </div>
-                 <button 
-                   onClick={() => onRemoveFile(file.id)}
-                   className="text-gray-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors"
-                   title="Remove file"
-                 >
-                   <TrashIcon className="w-4 h-4" />
-                 </button>
+                 {onRemoveFile && (
+                   <button 
+                     onClick={() => onRemoveFile(file.id)}
+                     className="text-gray-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors"
+                     title="Remove file"
+                   >
+                     <TrashIcon className="w-4 h-4" />
+                   </button>
+                 )}
                </div>
              ))}
           </div>
         )}
       </div>
 
-      <div className="p-4 bg-gray-50 border-t border-gray-200">
-         {error && (
+      {allowUpload && (
+        <div className="p-4 bg-gray-50 border-t border-gray-200">
+          {error && (
             <div className="mb-3 p-2 bg-red-50 text-red-600 text-xs rounded border border-red-100">
               {error}
             </div>
           )}
-        <div 
-          className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl transition-all cursor-pointer ${dragActive ? 'border-indigo-500 bg-indigo-50' : 'border-gray-300 hover:border-indigo-400 hover:bg-white'}`}
-          onDragEnter={handleDrag}
-          onDragLeave={handleDrag}
-          onDragOver={handleDrag}
-          onDrop={handleDrop}
-          onClick={onButtonClick}
-        >
-          <input 
-            ref={fileInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={handleChange}
-            accept=".txt,.md,.json,.js,.ts,.tsx,.csv,.py,.pdf"
-          />
-          <UploadIcon className={`w-8 h-8 mb-2 ${dragActive ? 'text-indigo-600' : 'text-gray-400'}`} />
-          <p className="text-sm font-medium text-gray-700">Click or Drag files</p>
-          <p className="text-xs text-gray-400 mt-1">PDF & Text files supported</p>
+          <div 
+            className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl transition-all cursor-pointer ${dragActive ? 'border-indigo-500 bg-indigo-50' : 'border-gray-300 hover:border-indigo-400 hover:bg-white'}`}
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+            onClick={onButtonClick}
+          >
+            <input 
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={handleChange}
+              accept=".txt,.md,.json,.js,.ts,.tsx,.csv,.py,.pdf"
+            />
+            <UploadIcon className={`w-8 h-8 mb-2 ${dragActive ? 'text-indigo-600' : 'text-gray-400'}`} />
+            <p className="text-sm font-medium text-gray-700">Click or Drag files</p>
+            <p className="text-xs text-gray-400 mt-1">PDF & Text files supported</p>
+          </div>
         </div>
-      </div>
+      )}
+      {!allowUpload && files.length > 0 && (
+        <div className="p-4 bg-gray-50 border-t border-gray-200">
+          <p className="text-xs text-center text-gray-500">
+            Only administrators can upload documents. <a href="#admin" className="text-indigo-600 hover:underline">Admin login</a>
+          </p>
+        </div>
+      )}
     </div>
   );
 };
