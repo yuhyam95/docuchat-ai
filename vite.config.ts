@@ -13,7 +13,10 @@ export default defineConfig(({ mode }) => {
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-        'import.meta.env.VITE_API_URL': JSON.stringify(env.VITE_API_URL || 'http://localhost:3001'),
+        'import.meta.env.VITE_API_URL': JSON.stringify(
+          env.VITE_API_URL || 
+          (process.env.VERCEL ? '' : 'http://localhost:3001') // Empty string means use same origin on Vercel
+        ),
       },
       resolve: {
         alias: {

@@ -62,9 +62,9 @@ const App: React.FC = () => {
               : fileName;
             return `Ask me questions about the '${nameWithoutExt}'`;
           } else if (files.length > 1) {
-            return `Hello! I'm ready to help. I have access to ${files.length} documents. Ask me questions about them!`;
+            return `Hello! I'm ready to help. Ask me questions about Seasonal Climate Prediction!`;
           } else {
-            return "Hello! I'm ready to help. Ask me questions about the documents available.";
+            return "Hello! I'm ready to help. Ask me questions about Seasonal Climate Prediction.";
           }
         };
         

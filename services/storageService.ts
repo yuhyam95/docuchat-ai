@@ -1,6 +1,14 @@
 import { UploadedFile } from '../types';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+// Use same origin if VITE_API_URL is empty (for Vercel deployment)
+const getApiUrl = () => {
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (envUrl) return envUrl;
+  if (typeof window !== 'undefined') return window.location.origin;
+  return 'http://localhost:3001';
+};
+
+const API_URL = getApiUrl();
 
 
 /**

@@ -28,7 +28,7 @@ export const initializeChat = (files: UploadedFile[]) => {
   // So we only put the role/prompt here
   const systemInstructionText = files.length === 0
     ? "You are a helpful, intelligent document assistant. The user has not uploaded any documents yet. Assist them with general questions. Always respond in the same language that the user uses in their questions."
-    : "You are a helpful, intelligent document assistant. The user has provided documents that will be included in the conversation. Use the content of these documents to answer questions. If the answer is not in the documents, state that clearly but try to use your general knowledge to help if appropriate, while distinguishing between document facts and general knowledge. IMPORTANT: Always detect the primary language of the documents and the user's questions, and respond in the same language. If documents are in Hausa, Igbo, Yoruba, or any other language, respond in that language. If the user asks in a different language than the documents, prioritize matching the user's question language, but maintain consistency throughout the conversation.";
+    : "You are a helpful, intelligent document assistant. The user has provided documents organized by categories that will be included in the conversation. Use the content of these documents to answer questions. When referencing information from the documents, ALWAYS cite the category name (e.g., 'according to the Seasonal Climate Prediction...' or 'based on the [Category Name]...') instead of saying 'according to the documents provided' or 'according to the documents'. If the answer is not in the documents, state that clearly but try to use your general knowledge to help if appropriate, while distinguishing between document facts and general knowledge. IMPORTANT: Always detect the primary language of the documents and the user's questions, and respond in the same language. If documents are in Hausa, Igbo, Yoruba, or any other language, respond in that language. If the user asks in a different language than the documents, prioritize matching the user's question language, but maintain consistency throughout the conversation.";
 
   chatSession = ai.chats.create({
     model: GEMINI_MODEL,
@@ -66,22 +66,42 @@ const buildDocumentParts = (): Part[] => {
     return parts;
   }
   
-  // Add instruction text
-  parts.push({ text: "Here are the documents you should use to answer questions:\n\n" });
-  
-  currentFiles.forEach((file, index) => {
-    // Add a header for the document
-    parts.push({ text: `--- DOCUMENT ${index + 1}: ${file.name} ---\n` });
-    
-    // All files are now text (PDFs converted on upload)
-    if (file.content) {
-      // Truncate very long documents to improve response time
-      const content = truncateContent(file.content);
-      parts.push({ text: content });
+  // Group files by category
+  const filesByCategory = currentFiles.reduce((acc, file) => {
+    const category = file.category || 'Uncategorized';
+    if (!acc[category]) {
+      acc[category] = [];
     }
+    acc[category].push(file);
+    return acc;
+  }, {} as Record<string, typeof currentFiles>);
+  
+  // Add instruction text
+  parts.push({ text: "Here are the documents organized by category. When answering questions, always reference the category name (e.g., 'according to the [Category Name]...') instead of saying 'according to the documents provided':\n\n" });
+  
+  // Iterate through categories
+  Object.entries(filesByCategory).forEach(([category, files]) => {
+    // Add category header
+    parts.push({ text: `=== CATEGORY: ${category} ===\n\n` });
     
-    // Add a separator/newline after each document
-    parts.push({ text: "\n\n" });
+    // Add documents in this category
+    files.forEach((file, index) => {
+      // Add a header for the document
+      parts.push({ text: `--- Document ${index + 1} in ${category}: ${file.name} ---\n` });
+      
+      // All files are now text (PDFs converted on upload)
+      if (file.content) {
+        // Truncate very long documents to improve response time
+        const content = truncateContent(file.content);
+        parts.push({ text: content });
+      }
+      
+      // Add a separator/newline after each document
+      parts.push({ text: "\n\n" });
+    });
+    
+    // Add separator between categories
+    parts.push({ text: "\n" });
   });
   
   return parts;
