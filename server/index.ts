@@ -11,6 +11,7 @@ interface UploadedFile {
   content: string;
   type: string;
   size: number;
+  category?: string; // Optional category for organizing files
 }
 
 const __filename = fileURLToPath(import.meta.url);

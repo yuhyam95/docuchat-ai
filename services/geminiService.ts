@@ -27,8 +27,8 @@ export const initializeChat = (files: UploadedFile[]) => {
   // System instruction can only contain text, not PDFs or other multimodal content
   // So we only put the role/prompt here
   const systemInstructionText = files.length === 0
-    ? "You are a helpful, intelligent document assistant. The user has not uploaded any documents yet. Assist them with general questions."
-    : "You are a helpful, intelligent document assistant. The user has provided documents that will be included in the conversation. Use the content of these documents to answer questions. If the answer is not in the documents, state that clearly but try to use your general knowledge to help if appropriate, while distinguishing between document facts and general knowledge.";
+    ? "You are a helpful, intelligent document assistant. The user has not uploaded any documents yet. Assist them with general questions. Always respond in the same language that the user uses in their questions."
+    : "You are a helpful, intelligent document assistant. The user has provided documents that will be included in the conversation. Use the content of these documents to answer questions. If the answer is not in the documents, state that clearly but try to use your general knowledge to help if appropriate, while distinguishing between document facts and general knowledge. IMPORTANT: Always detect the primary language of the documents and the user's questions, and respond in the same language. If documents are in Hausa, Igbo, Yoruba, or any other language, respond in that language. If the user asks in a different language than the documents, prioritize matching the user's question language, but maintain consistency throughout the conversation.";
 
   chatSession = ai.chats.create({
     model: GEMINI_MODEL,
@@ -180,7 +180,7 @@ export const sendMessageStream = async function* (text: string): AsyncGenerator<
       const documentParts = buildDocumentParts();
       message = [
         ...documentParts,
-        { text: `\nNow, please answer this question: ${text}` }
+        { text: `\nNow, please answer this question in the same language as the documents (or the question if it's in a different language): ${text}` }
       ];
       
       const buildTime = Date.now() - startTime;

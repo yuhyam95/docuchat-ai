@@ -4,6 +4,7 @@ export interface UploadedFile {
   content: string;
   type: string;
   size: number;
+  category?: string; // Optional category for organizing files (e.g., "Seasonal Climate Prediction")
 }
 
 export interface Message {

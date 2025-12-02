@@ -1,17 +1,16 @@
 import React, { useRef, useState } from 'react';
 import { UploadedFile } from '../types';
-import { UploadIcon, FileTextIcon, TrashIcon } from './Icons';
+import { UploadIcon, FileTextIcon } from './Icons';
 import { MAX_FILE_SIZE } from '../constants';
 
 interface FileSidebarProps {
   files: UploadedFile[];
   onAddFile?: (file: UploadedFile) => void;
-  onRemoveFile?: (id: string) => void;
   className?: string;
   allowUpload?: boolean;
 }
 
-const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFile, className, allowUpload = false }) => {
+const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, className, allowUpload = false }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,29 +105,42 @@ const FileSidebar: React.FC<FileSidebarProps> = ({ files, onAddFile, onRemoveFil
            </div>
         ) : (
           <div className="space-y-3">
-             <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Active Documents</h3>
-             {files.map(file => (
-               <div key={file.id} className="group flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg shadow-sm hover:shadow-md transition-all">
-                 <div className="flex items-center overflow-hidden">
-                   <div className="bg-indigo-50 p-2 rounded-md mr-3 text-indigo-600">
-                     <FileTextIcon className="w-4 h-4" />
+             <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Categories</h3>
+             {(() => {
+               // Group files by category
+               const groupedFiles = files.reduce((acc, file) => {
+                 const category = file.category || 'Uncategorized';
+                 if (!acc[category]) {
+                   acc[category] = [];
+                 }
+                 acc[category].push(file);
+                 return acc;
+               }, {} as Record<string, typeof files>);
+
+               // Sort categories (Uncategorized last)
+               const sortedCategories = Object.keys(groupedFiles).sort((a, b) => {
+                 if (a === 'Uncategorized') return 1;
+                 if (b === 'Uncategorized') return -1;
+                 return a.localeCompare(b);
+               });
+
+               return sortedCategories.map(category => {
+                 const fileCount = groupedFiles[category].length;
+                 return (
+                   <div key={category} className="group flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg shadow-sm hover:shadow-md transition-all">
+                     <div className="flex items-center overflow-hidden flex-1 min-w-0">
+                       <div className="bg-indigo-50 p-2 rounded-md mr-3 text-indigo-600 flex-shrink-0">
+                         <FileTextIcon className="w-4 h-4" />
+                       </div>
+                       <div className="min-w-0 flex-1">
+                         <p className="text-sm font-medium text-gray-700 truncate">{category}</p>
+                         {/* <p className="text-xs text-gray-400">{fileCount} {fileCount === 1 ? 'document' : 'documents'}</p> */}
+                       </div>
+                     </div>
                    </div>
-                   <div className="min-w-0">
-                     <p className="text-sm font-medium text-gray-700 truncate">{file.name}</p>
-                     <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
-                   </div>
-                 </div>
-                 {onRemoveFile && (
-                   <button 
-                     onClick={() => onRemoveFile(file.id)}
-                     className="text-gray-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors"
-                     title="Remove file"
-                   >
-                     <TrashIcon className="w-4 h-4" />
-                   </button>
-                 )}
-               </div>
-             ))}
+                 );
+               });
+             })()}
           </div>
         )}
       </div>

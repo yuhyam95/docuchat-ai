@@ -54,13 +54,25 @@ const App: React.FC = () => {
       console.log('Initializing chat with files:', files.length);
       initializeChat(files);
       if (messages.length === 0) {
+        const getWelcomeMessage = () => {
+          if (files.length === 1) {
+            const fileName = files[0].name;
+            const nameWithoutExt = fileName.lastIndexOf('.') > 0 
+              ? fileName.substring(0, fileName.lastIndexOf('.'))
+              : fileName;
+            return `Ask me questions about the '${nameWithoutExt}'`;
+          } else if (files.length > 1) {
+            return `Hello! I'm ready to help. I have access to ${files.length} documents. Ask me questions about them!`;
+          } else {
+            return "Hello! I'm ready to help. Ask me questions about the documents available.";
+          }
+        };
+        
         setMessages([
           {
             id: 'welcome',
             role: 'model',
-            text: files.length > 0 
-              ? `Hello! I'm ready to help. I have access to ${files.length} document${files.length > 1 ? 's' : ''}. Ask me questions about them!`
-              : "Hello! I'm ready to help. Ask me questions about the documents available.",
+            text: getWelcomeMessage(),
             timestamp: Date.now()
           }
         ]);
@@ -289,7 +301,6 @@ const App: React.FC = () => {
         <FileSidebar 
           files={files} 
           onAddFile={handleAddFile} 
-          onRemoveFile={handleRemoveFile}
           className="w-full h-full shadow-xl md:shadow-none"
           allowUpload={false}
         />
@@ -312,7 +323,7 @@ const App: React.FC = () => {
              </div>
           </div>
           <div className="flex items-center gap-2">
-            {isAdminAuthenticated() && (
+            {/* {isAdminAuthenticated() && (
               <a
                 href="#admin"
                 className="text-xs text-gray-500 hover:text-indigo-600 px-3 py-1 rounded-md hover:bg-indigo-50 transition-colors"
@@ -320,7 +331,7 @@ const App: React.FC = () => {
               >
                 Admin
               </a>
-            )}
+            )} */}
             <button 
               onClick={handleResetChat}
               className="text-gray-500 hover:text-indigo-600 p-2 rounded-full hover:bg-indigo-50 transition-colors"

@@ -16,6 +16,7 @@ interface PendingFile {
   file: File;
   customName: string;
   id: string;
+  category: string;
 }
 
 type AdminView = 'upload' | 'users';
@@ -28,6 +29,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
   const [isUploading, setIsUploading] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [showNameModal, setShowNameModal] = useState(false);
+  const [sharedCategory, setSharedCategory] = useState<string>('');
+  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -63,7 +66,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
       validFiles.push({
         file,
         customName: hasExtension ? `${baseName}${extension}` : baseName,
-        id: crypto.randomUUID()
+        id: crypto.randomUUID(),
+        category: ''
       });
     }
 
@@ -78,6 +82,22 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
       pf.id === id ? { ...pf, customName: newName } : pf
     ));
   };
+
+  const handleCategoryChange = (id: string, category: string) => {
+    setPendingFiles(prev => prev.map(pf => 
+      pf.id === id ? { ...pf, category } : pf
+    ));
+  };
+
+  // Extract unique categories from existing files
+  React.useEffect(() => {
+    const categories = Array.from(new Set(
+      files
+        .map(f => f.category)
+        .filter((cat): cat is string => !!cat)
+    )).sort();
+    setAvailableCategories(categories);
+  }, [files]);
 
   const handleConfirmUpload = async () => {
     if (pendingFiles.length === 0) return;
@@ -109,7 +129,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
                 name: pendingFile.customName.trim() || file.name,
                 content: content,
                 type: file.type,
-                size: file.size
+                size: file.size,
+                category: pendingFile.category.trim() || undefined
               };
 
               uploadedFiles.push(newFile);
@@ -139,6 +160,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
       // Save to server
       await saveFilesToStorage(updatedFiles);
       setPendingFiles([]);
+      setSharedCategory('');
       setIsUploading(false);
     } catch (err) {
       console.error('Error uploading files:', err);
@@ -150,10 +172,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
   const handleCancelUpload = () => {
     setPendingFiles([]);
     setShowNameModal(false);
+    setSharedCategory('');
     // Reset file input
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+  };
+
+  const handleSharedCategoryChange = (category: string) => {
+    setSharedCategory(category);
+    // Apply to all pending files
+    setPendingFiles(prev => prev.map(pf => ({ ...pf, category })));
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -199,11 +228,38 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
         <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[80vh] flex flex-col">
             <div className="p-6 border-b border-gray-200">
-              <h2 className="text-xl font-semibold text-gray-800">Specify File Names</h2>
-              <p className="text-sm text-gray-500 mt-1">Edit the names for your files before uploading</p>
+              <h2 className="text-xl font-semibold text-gray-800">Specify File Details</h2>
+              <p className="text-sm text-gray-500 mt-1">Edit the names and categories for your files before uploading</p>
             </div>
             
             <div className="flex-1 overflow-y-auto p-6">
+              {/* Shared Category Selector */}
+              {pendingFiles.length > 1 && (
+                <div className="mb-6 p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Apply Category to All Files
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={sharedCategory}
+                      onChange={(e) => handleSharedCategoryChange(e.target.value)}
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      placeholder="e.g., Seasonal Climate Prediction"
+                      list="category-suggestions"
+                    />
+                    <datalist id="category-suggestions">
+                      {availableCategories.map(cat => (
+                        <option key={cat} value={cat} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    This will apply to all files. You can override individual files below.
+                  </p>
+                </div>
+              )}
+
               <div className="space-y-4">
                 {pendingFiles.map((pendingFile) => (
                   <div key={pendingFile.id} className="border border-gray-200 rounded-lg p-4">
@@ -219,10 +275,30 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                         placeholder="Enter file name"
                       />
-                      <p className="text-xs text-gray-400 mt-1">
-                        {(pendingFile.file.size / 1024).toFixed(1)} KB • {pendingFile.file.type || 'Unknown type'}
-                      </p>
                     </div>
+                    <div className="mt-3">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Category (optional)
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={pendingFile.category}
+                          onChange={(e) => handleCategoryChange(pendingFile.id, e.target.value)}
+                          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                          placeholder="e.g., Seasonal Climate Prediction"
+                          list={`category-suggestions-${pendingFile.id}`}
+                        />
+                        <datalist id={`category-suggestions-${pendingFile.id}`}>
+                          {availableCategories.map(cat => (
+                            <option key={cat} value={cat} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-400 mt-2">
+                      {(pendingFile.file.size / 1024).toFixed(1)} KB • {pendingFile.file.type || 'Unknown type'}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -377,27 +453,55 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ files, onFilesChange, onLogout 
                           <p className="text-sm">No documents uploaded yet</p>
                         </div>
                       ) : (
-                        <div className="space-y-3 max-h-[600px] overflow-y-auto">
-                          {files.map(file => (
-                            <div key={file.id} className="group flex items-center justify-between p-3 bg-gray-50 border border-gray-100 rounded-lg hover:bg-gray-100 transition-all">
-                              <div className="flex items-center overflow-hidden flex-1 min-w-0">
-                                <div className="bg-indigo-50 p-2 rounded-md mr-3 text-indigo-600 flex-shrink-0">
-                                  <FileTextIcon className="w-4 h-4" />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-medium text-gray-700 truncate">{file.name}</p>
-                                  <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
+                        <div className="space-y-4 max-h-[600px] overflow-y-auto">
+                          {(() => {
+                            // Group files by category
+                            const groupedFiles = files.reduce((acc, file) => {
+                              const category = file.category || 'Uncategorized';
+                              if (!acc[category]) {
+                                acc[category] = [];
+                              }
+                              acc[category].push(file);
+                              return acc;
+                            }, {} as Record<string, typeof files>);
+
+                            // Sort categories (Uncategorized last)
+                            const sortedCategories = Object.keys(groupedFiles).sort((a, b) => {
+                              if (a === 'Uncategorized') return 1;
+                              if (b === 'Uncategorized') return -1;
+                              return a.localeCompare(b);
+                            });
+
+                            return sortedCategories.map(category => (
+                              <div key={category} className="space-y-2">
+                                <h4 className="text-xs font-semibold text-indigo-600 uppercase tracking-wider px-1">
+                                  {category} ({groupedFiles[category].length})
+                                </h4>
+                                <div className="space-y-2">
+                                  {groupedFiles[category].map(file => (
+                                    <div key={file.id} className="group flex items-center justify-between p-3 bg-gray-50 border border-gray-100 rounded-lg hover:bg-gray-100 transition-all">
+                                      <div className="flex items-center overflow-hidden flex-1 min-w-0">
+                                        <div className="bg-indigo-50 p-2 rounded-md mr-3 text-indigo-600 flex-shrink-0">
+                                          <FileTextIcon className="w-4 h-4" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-sm font-medium text-gray-700 truncate">{file.name}</p>
+                                          <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
+                                        </div>
+                                      </div>
+                                      <button 
+                                        onClick={() => handleRemoveFile(file.id)}
+                                        className="text-gray-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors flex-shrink-0 ml-2"
+                                        title="Remove file"
+                                      >
+                                        <TrashIcon className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  ))}
                                 </div>
                               </div>
-                              <button 
-                                onClick={() => handleRemoveFile(file.id)}
-                                className="text-gray-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors flex-shrink-0 ml-2"
-                                title="Remove file"
-                              >
-                                <TrashIcon className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ))}
+                            ));
+                          })()}
                         </div>
                       )}
                     </div>
